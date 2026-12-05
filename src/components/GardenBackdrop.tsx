@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import type { TimeOfDay } from '@/lib/timeOfDay';
@@ -59,14 +60,24 @@ function DriftingClouds({ source, width, height, seconds }: { source: number; wi
 }
 
 /** 땅 — 월드 너비만큼 좌우로 이어 붙임 */
-export function GroundTiles({ tod, top, height, worldWidth, tileWidth }: { tod: TimeOfDay; top: number; height: number; worldWidth: number; tileWidth: number }) {
-  tileWidth = Math.round(tileWidth);
+export function GroundTiles({ tod, top, height, worldWidth, tileWidth: rawTileWidth }: { tod: TimeOfDay; top: number; height: number; worldWidth: number; tileWidth: number }) {
+  const tileWidth = Math.round(rawTileWidth);
   const n = Math.max(1, Math.ceil(worldWidth / tileWidth));
   return (
     <View pointerEvents="none" style={[styles.ground, { top, height, width: worldWidth }]}>
       {Array.from({ length: n }, (_, i) => (
         <Image key={i} source={GROUND[tod]} contentFit="fill" style={{ position: 'absolute', left: i * tileWidth, width: tileWidth, height }} />
       ))}
+      {/* 뒤(지평선 쪽)로 갈수록 어둡게 — 원근감 */}
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="depth" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={g.groundDepth.color} stopOpacity={g.groundDepth.back} />
+            <Stop offset="1" stopColor={g.groundDepth.color} stopOpacity={g.groundDepth.front} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#depth)" />
+      </Svg>
     </View>
   );
 }
