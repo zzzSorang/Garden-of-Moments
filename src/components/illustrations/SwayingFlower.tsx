@@ -15,7 +15,7 @@ import {
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 /**
- * 바람에 살랑살랑 흔들리는 수채화 꽃 (라벤더 · 수레국화 · 아네모네 · 금잔화 · 모란 · 은방울꽃 · 헬레보루스)
+ * 바람에 살랑살랑 흔들리는 수채화 꽃 (라벤더 · 수레국화 · 아네모네 · 금잔화 · 모란 · 은방울꽃 · 헬레보루스 · 장미)
  * - 흙은 고정, 식물만 뿌리를 기준으로 위로 갈수록 크게 휘어짐 (Skia 셰이더)
  * - Expo Go에서 동작 (@shopify/react-native-skia, react-native-reanimated 모두 Expo Go 내장)
  * - 이미지: assets/images/flowers/<꽃>/stage{1,2,3}_{soil,plant}.webp
@@ -29,13 +29,14 @@ uniform shader image;
 uniform float t;      // 시간(초)
 uniform float baseY;  // 뿌리 높이(px)
 uniform float amp;    // 꼭대기 최대 이동량(px)
+uniform float wob;    // 좌우 위치별 엇갈림 정도 (1 = 기본, 작을수록 통째로 단정하게 흔들림)
 
 half4 main(float2 p) {
   float h = clamp((baseY - p.y) / baseY, 0.0, 1.0); // 뿌리 0 → 꼭대기 1
   float w = pow(h, 1.6);                             // 위로 갈수록 더 휨
   float env = 0.75 + 0.25 * sin(t * 0.31 + 1.0);     // 바람 세기가 천천히 오르내림
   float g = (sin(t * 0.8)
-          + 0.25 * sin(t * 1.7 + p.x * 0.008)) * env;
+          + 0.25 * wob * sin(t * 1.7 + p.x * 0.008)) * env;
   float dx = amp * w * g;
   float dy = -abs(dx) * 0.04 * h;
   return image.eval(float2(p.x - dx, p.y - dy));
@@ -47,10 +48,10 @@ function getWind() {
   return windEffect!;
 }
 
-export type FlowerName = 'lavender' | 'cornflower' | 'anemone' | 'marigold' | 'peony' | 'lily' | 'hellebore';
+export type FlowerName = 'lavender' | 'cornflower' | 'anemone' | 'marigold' | 'peony' | 'lily' | 'hellebore' | 'rose';
 export type FlowerStage = 1 | 2 | 3;
 
-type StageDef = { soil: number; plant: number; w: number; h: number; baseY: number; amp: number };
+type StageDef = { soil: number; plant: number; w: number; h: number; baseY: number; amp: number; /** 엇갈림 정도 (기본 1) — 큰 꽃송이가 꿀렁여 보이면 낮춤 */ wob?: number };
 
 const FLOWERS: Record<FlowerName, Record<FlowerStage, StageDef>> = {
   lavender: {
@@ -89,6 +90,11 @@ const FLOWERS: Record<FlowerName, Record<FlowerStage, StageDef>> = {
     2: { soil: require('../../../assets/images/flowers/hellebore/stage2_soil.webp'), plant: require('../../../assets/images/flowers/hellebore/stage2_plant.webp'), w: 516, h: 644, baseY: 568, amp: 23 },
     3: { soil: require('../../../assets/images/flowers/hellebore/stage3_soil.webp'), plant: require('../../../assets/images/flowers/hellebore/stage3_plant.webp'), w: 680, h: 843, baseY: 769, amp: 31 },
   },
+  rose: {
+    1: { soil: require('../../../assets/images/flowers/rose/stage1_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage1_plant.webp'), w: 502, h: 454, baseY: 353, amp: 9, wob: 0.3 },
+    2: { soil: require('../../../assets/images/flowers/rose/stage2_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage2_plant.webp'), w: 541, h: 596, baseY: 547, amp: 14, wob: 0.3 },
+    3: { soil: require('../../../assets/images/flowers/rose/stage3_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage3_plant.webp'), w: 602, h: 682, baseY: 627, amp: 19, wob: 0.3 },
+  },
 };
 
 /** 막 심었을 때의 새싹 01~07 (어느 꽃과 이을지는 아직 미정 — 정해지면 PlantIllustration에서 연결) */
@@ -112,6 +118,8 @@ type SwayOptions = {
   speed?: number;
   /** 흙 더미까지 그릴지 (기본 false — 식물만, 뿌리가 영역 바닥에 닿음) */
   soil?: boolean;
+  /** true면 흔들리지 않는 정지 그림 (기억함처럼 많이 모아 보는 곳) */
+  still?: boolean;
 };
 
 type Props = SwayOptions & { flower: FlowerName; stage: FlowerStage };
@@ -119,6 +127,25 @@ type Props = SwayOptions & { flower: FlowerName; stage: FlowerStage };
 export function SwayingFlower({ flower, stage, ...rest }: Props) {
   return <SwaySprite def={FLOWERS[flower][stage]} {...rest} />;
 }
+
+/**
+ * 씨앗 단계 — 그 꽃 1단계 그림의 흙더미만 (싹 없이). 흙더미는 이미지 아래 약 1/3에 있어서 그 부분만 잘라 보여 줌.
+ * 흔들리지 않는 정지 그림.
+ */
+export function SoilMound({ flower, size }: { flower: FlowerName; size: number }) {
+  const s = FLOWERS[flower][1];
+  const top = s.h * SOIL_CROP_TOP; // 잘라낼 위쪽 빈 공간
+  const scale = (size * 0.9) / s.w;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }}>
+      <View style={{ width: s.w * scale, height: (s.h - top) * scale, overflow: 'hidden' }}>
+        <ExpoImage source={s.soil} style={{ width: s.w * scale, height: s.h * scale, marginTop: -top * scale }} contentFit="fill" />
+      </View>
+    </View>
+  );
+}
+/** 흙 이미지에서 흙더미가 시작되는 높이 비율 (위 0 ~ 아래 1) */
+const SOIL_CROP_TOP = 0.64;
 
 /** 새싹 01~07 — 꽃과 같은 바람으로 흔들림 (작아서 흔들림 폭도 작음) */
 export function SwayingSeedling({ no, ...rest }: SwayOptions & { no: SeedlingNo }) {
@@ -130,10 +157,11 @@ export function SwayingSeedling({ no, ...rest }: SwayOptions & { no: SeedlingNo 
  * 그래서 웹에서는 일반 이미지 + 뿌리 기준으로 살짝 기울이는 흔들림으로 그려요. 폰은 그대로 Skia.
  */
 function SwaySprite(props: SwayOptions & { def: StageDef }) {
-  return Platform.OS === 'web' ? <WebSprite {...props} /> : <SkiaSprite {...props} />;
+  // 멈춘 그림은 폰·웹 모두 일반 이미지로 (캔버스·애니메이션 없음)
+  return props.still || Platform.OS === 'web' ? <WebSprite {...props} /> : <SkiaSprite {...props} />;
 }
 
-function WebSprite({ def: s, size, strength = 1, speed = 1, soil: showSoil = false }: SwayOptions & { def: StageDef }) {
+function WebSprite({ def: s, size, strength = 1, speed = 1, soil: showSoil = false, still = false }: SwayOptions & { def: StageDef }) {
   const [phase] = useState(() => Math.random());
   const visibleH = showSoil ? s.h : s.baseY + 4;
   const scale = Math.min(size / visibleH, size / s.w);
@@ -143,14 +171,15 @@ function WebSprite({ def: s, size, strength = 1, speed = 1, soil: showSoil = fal
   const deg = ((Math.atan((s.amp * strength) / s.baseY) * 180) / Math.PI) * 0.8;
   const duration = 3800 / speed;
 
-  const sway = useSharedValue(-1);
+  const sway = useSharedValue(still ? 0 : -1);
   useEffect(() => {
     // 꽃마다 시작 시점을 달리 해서 다 같이 똑같이 흔들리지 않게
+    if (still) return;
     const t = setTimeout(() => {
       sway.value = withRepeat(withTiming(1, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
     }, phase * duration);
     return () => clearTimeout(t);
-  }, [sway, duration, phase]);
+  }, [sway, duration, phase, still]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: height / 2 }, { rotate: `${sway.value * deg}deg` }, { translateY: -height / 2 }],
@@ -185,6 +214,7 @@ function SkiaSprite({ def: s, size, strength = 1, speed = 1, soil: showSoil = fa
     t: (clock.value / 1000) * speed + phase,
     baseY: s.baseY,
     amp: s.amp * strength,
+    wob: s.wob ?? 1,
   }));
 
   return (

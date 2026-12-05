@@ -3,13 +3,13 @@ import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import type { PlantKind, VisualStage } from '@/lib/growth';
 import { botany, EmotionKey, makeEmotion } from '@/theme/theme';
 
-import { FlowerName, FlowerStage, SeedlingNo, SwayingFlower, SwayingSeedling } from './SwayingFlower';
+import { FlowerName, FlowerStage, SeedlingNo, SoilMound, SwayingFlower, SwayingSeedling } from './SwayingFlower';
 
 /**
  * 식물 일러스트 — Figma Make PlantIllustration 을 그대로 옮긴 SVG.
  * (창피=작약 개화 그림만 Make 스타일로 새로 추가)
  */
-type Props = { emotion: EmotionKey; stage: VisualStage; size?: number; /** 'flower'일 때만 수채화 흔들림 꽃 사용 (나무 새싹과 구분) */ kind?: PlantKind };
+type Props = { emotion: EmotionKey; stage: VisualStage; size?: number; /** 'flower'일 때만 수채화 흔들림 꽃 사용 (나무 새싹과 구분) */ kind?: PlantKind; /** true면 꽃이 흔들리지 않음 (기억함) */ still?: boolean };
 
 const Soil = ({ cy, rx = 14, ry = 4.5, opacity = 0.4 }: { cy: number; rx?: number; ry?: number; opacity?: number }) => (
   <Ellipse cx={30} cy={cy} rx={rx} ry={ry} fill={botany.soil} opacity={opacity} />
@@ -227,29 +227,34 @@ const BLOOM: Record<EmotionKey, (p: { size: number }) => React.JSX.Element> = {
   shame: Peony,
 };
 
-/** 수채화 흔들림 꽃이 있는 감정 (분노=장미는 아직 없어 기존 그림 사용) */
+/** 수채화 흔들림 꽃이 있는 감정 */
 const WATERCOLOR: Partial<Record<EmotionKey, FlowerName>> = {
+  anger: 'rose',
   sadness: 'cornflower',
   depression: 'lavender',
   anxiety: 'hellebore', // 불안 = 헬레보루스 (아네모네 그림은 SwayingFlower에 남겨 둠)
   hurt: 'marigold',
   shame: 'lily', // 창피 = 은방울꽃 (모란 그림은 SwayingFlower에 남겨 둠)
 };
-const WATERCOLOR_STAGE: Partial<Record<VisualStage, FlowerStage>> = { sprout: 1, bud: 2, bloom: 3 };
-/** 막 심었을 때(씨앗 단계) 보여 줄 새싹 번호 — 헬레보루스 7, 은방울꽃 5, 금잔화 4, 나머지 3 */
+// 꽃 5단계: 씨앗 = 흙더미, 새싹 = 수채화 새싹, 봉오리1·봉오리2·꽃 = 수채화 1·2·3단계
+const WATERCOLOR_STAGE: Partial<Record<VisualStage, FlowerStage>> = { bud: 1, bud2: 2, bloom: 3 };
+/** 새싹 단계에 보여 줄 수채화 새싹 번호 — 헬레보루스 7, 은방울꽃 5, 금잔화 4, 나머지 3 */
 const SEEDLING_NO: Partial<Record<FlowerName, SeedlingNo>> = { hellebore: 7, lily: 5, marigold: 4 };
 
-export function PlantIllustration({ emotion, stage, size = 60, kind }: Props) {
+export function PlantIllustration({ emotion, stage, size = 60, kind, still }: Props) {
   const flower = kind === 'flower' ? WATERCOLOR[emotion] : undefined;
   const flowerStage = WATERCOLOR_STAGE[stage];
-  if (flower && flowerStage) return <SwayingFlower flower={flower} stage={flowerStage} size={size} />;
-  if (flower && stage === 'seed') return <SwayingSeedling no={SEEDLING_NO[flower] ?? 3} size={size} />;
+  if (flower && flowerStage) return <SwayingFlower flower={flower} stage={flowerStage} size={size} still={still} />;
+  // 씨앗 단계: 그 꽃 그림의 흙더미만 (아직 싹이 안 보임)
+  if (flower && stage === 'seed') return <SoilMound flower={flower} size={size} />;
+  if (flower && stage === 'sprout') return <SwayingSeedling no={SEEDLING_NO[flower] ?? 3} size={size} still={still} />;
   switch (stage) {
     case 'seed':
       return <Seed size={size} />;
     case 'sprout':
       return <Sprout size={size} />;
     case 'bud':
+    case 'bud2':
       return <Bud emotion={emotion} size={size} />;
     case 'sapling':
       return <Sapling emotion={emotion} size={size} />;

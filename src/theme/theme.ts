@@ -10,15 +10,16 @@
  * (감정 팔레트는 v0.2 그대로 유지)
  */
 export type EmotionKey = 'anger' | 'sadness' | 'depression' | 'anxiety' | 'hurt' | 'shame';
-export type GrowthStage = 'seed' | 'sprout' | 'bud' | 'bloom';
+/** 성장 단계 — 꽃: 씨앗 → 새싹 → 봉오리1 → 봉오리2 → 꽃 (나무는 bud2 없이 4단계) */
+export type GrowthStage = 'seed' | 'sprout' | 'bud' | 'bud2' | 'bloom';
 type EmotionScale = { label: string; plant: string; 50: string; 100: string; 200: string; 300: string; 400: string; ink: string; growth: Record<GrowthStage, string>; };
 export const emotion: Record<EmotionKey, EmotionScale> = {
-  anger: { label: '분노', plant: '장미', 50: '#FFF4F4', 100: '#FEE8E8', 200: '#FED6D6', 300: '#FFBEBE', 400: '#FF9FA2', ink: '#A35055', growth: { seed: '#E7C8C8', sprout: '#F7C6C7', bud: '#FFBEBE', bloom: '#FF9FA2' } },
-  sadness: { label: '슬픔', plant: '수레국화', 50: '#F1F8FF', 100: '#E3F0FE', 200: '#CBE4FF', 300: '#AED5FF', 400: '#89C3FF', ink: '#326EA7', growth: { seed: '#C0D3E8', sprout: '#BAD8F8', bud: '#AED5FF', bloom: '#89C3FF' } },
-  depression: { label: '우울', plant: '라벤더', 50: '#F5F7FA', 100: '#EBEFF6', 200: '#DBE2ED', 300: '#C7D2E3', 400: '#B1BED6', ink: '#5F6B7F', growth: { seed: '#CDD1D9', sprout: '#CED5E0', bud: '#C7D2E3', bloom: '#B1BED6' } },
-  anxiety: { label: '불안', plant: '헬레보루스', 50: '#F7F5FE', 100: '#F0EBFE', 200: '#E5DBFE', 300: '#D7C6FF', 400: '#C7AEFE', ink: '#755EA4', growth: { seed: '#D3CDE6', sprout: '#D8CDF4', bud: '#D7C6FF', bloom: '#C7AEFE' } },
-  hurt: { label: '상처', plant: '금잔화', 50: '#FEF5EB', 100: '#FCECD8', 200: '#F9DCBA', 300: '#F4C893', 400: '#ECB166', ink: '#92600B', growth: { seed: '#E0CEB9', sprout: '#EBCFAD', bud: '#F4C893', bloom: '#ECB166' } },
-  shame: { label: '창피', plant: '은방울꽃', 50: '#FEF4F8', 100: '#FDE8F1', 200: '#FBD6E6', 300: '#F7BFD8', 400: '#F09FC5', ink: '#A44D78', growth: { seed: '#E3CCD6', sprout: '#F2C7DA', bud: '#F7BFD8', bloom: '#F09FC5' } },
+  anger: { label: '분노', plant: '장미', 50: '#FFF4F4', 100: '#FEE8E8', 200: '#FED6D6', 300: '#FFBEBE', 400: '#FF9FA2', ink: '#A35055', growth: { seed: '#E7C8C8', sprout: '#F7C6C7', bud: '#FFBEBE', bud2: '#FFBEBE', bloom: '#FF9FA2' } },
+  sadness: { label: '슬픔', plant: '수레국화', 50: '#F1F8FF', 100: '#E3F0FE', 200: '#CBE4FF', 300: '#AED5FF', 400: '#89C3FF', ink: '#326EA7', growth: { seed: '#C0D3E8', sprout: '#BAD8F8', bud: '#AED5FF', bud2: '#AED5FF', bloom: '#89C3FF' } },
+  depression: { label: '우울', plant: '라벤더', 50: '#F5F7FA', 100: '#EBEFF6', 200: '#DBE2ED', 300: '#C7D2E3', 400: '#B1BED6', ink: '#5F6B7F', growth: { seed: '#CDD1D9', sprout: '#CED5E0', bud: '#C7D2E3', bud2: '#C7D2E3', bloom: '#B1BED6' } },
+  anxiety: { label: '불안', plant: '헬레보루스', 50: '#F7F5FE', 100: '#F0EBFE', 200: '#E5DBFE', 300: '#D7C6FF', 400: '#C7AEFE', ink: '#755EA4', growth: { seed: '#D3CDE6', sprout: '#D8CDF4', bud: '#D7C6FF', bud2: '#D7C6FF', bloom: '#C7AEFE' } },
+  hurt: { label: '상처', plant: '금잔화', 50: '#FEF5EB', 100: '#FCECD8', 200: '#F9DCBA', 300: '#F4C893', 400: '#ECB166', ink: '#92600B', growth: { seed: '#E0CEB9', sprout: '#EBCFAD', bud: '#F4C893', bud2: '#F4C893', bloom: '#ECB166' } },
+  shame: { label: '창피', plant: '은방울꽃', 50: '#FEF4F8', 100: '#FDE8F1', 200: '#FBD6E6', 300: '#F7BFD8', 400: '#F09FC5', ink: '#A44D78', growth: { seed: '#E3CCD6', sprout: '#F2C7DA', bud: '#F7BFD8', bud2: '#F7BFD8', bloom: '#F09FC5' } },
 };
 /** Figma Make 감정 색 — 화면은 이 값을 씁니다 (위 파스텔 스케일은 참고용으로 남김) */
 export const makeEmotion: Record<EmotionKey, { color: string; lightColor: string; emoji: string; petal: string; center: string }> = {
@@ -32,7 +33,7 @@ export const makeEmotion: Record<EmotionKey, { color: string; lightColor: string
 /** 식물 일러스트 공통 색 (Make PlantIllustration) */
 export const botany = { stem: '#52A06A', leaf: '#7DBF8E', soil: '#C8A882', seed: '#9B7A52', seedLine: '#7A5C38', trunk: '#7A5230' } as const;
 /** 성장 단계 점 색 (Make) */
-export const stageDot = { seed: '#C8A882', sprout: '#7DBF8E', bud: '#C9B3F5', bloom: '#F2A5A7', sapling: '#95C4A8', tree: '#2D6A4F' } as const;
+export const stageDot = { seed: '#C8A882', sprout: '#7DBF8E', bud: '#C9B3F5', bud2: '#C9B3F5', bloom: '#F2A5A7', sapling: '#95C4A8', tree: '#2D6A4F' } as const;
 export const neutral = { bg: '#FAFCF8', surface: '#FFFFFF', surfaceSunken: '#EEF5F0', border: '#F0F5F1', borderSoft: '#D4E8DA', borderStrong: '#748F7B', textPrimary: '#2C3E2D', textSecondary: '#4A6A52', textTertiary: '#557A5D', textDisabled: '#B8CEC0', decor: '#7A9E82', faint: '#C8DDD0', gardenSky: '#F8FBF8', divider: '#F0F5F1', tabBar: 'rgba(255,255,255,0.95)', tabBorder: 'rgba(45,106,79,0.1)', overlay: 'rgba(250,252,248,0.98)' } as const;
 export const brand = { primary: '#2D6A4F', primaryPressed: '#245A42', primarySoft: '#EEF5F0', primaryMuted: '#95C4A8', primaryDisabled: '#C8DDD0', primaryInk: '#2D6A4F', onPrimary: '#FFFFFF' } as const;
 export const font = { sans: { regular: 'Pretendard-Regular', medium: 'Pretendard-Medium', semibold: 'Pretendard-SemiBold', bold: 'Pretendard-Bold' }, serif: { regular: 'GowunBatang-Regular', bold: 'GowunBatang-Bold' } } as const;
@@ -100,10 +101,14 @@ export const gardenScene = {
   ringEdge: 'rgba(82,160,106,0.35)',
   /** 꽃 줄 (뒤 → 앞): 한 칸에 몇 송이까지, 줄마다 세로 위치(px, +면 아래·앞)와 크기 배율, 가로로 비켜 서는 정도(칸 대비) */
   flowerRows: [
-    { dy: -12, scale: 0.86, dx: -0.3 },
-    { dy: 0, scale: 0.94, dx: 0.25 },
-    { dy: 12, scale: 1, dx: -0.05 },
+    // 계단식 화단: 뒤가 크고 높게, 앞이 작고 낮게 → 뒷줄 꽃이 앞줄 너머로 보여서 풍성해 보임
+    { dy: -20, scale: 1.15, dx: -0.3 },
+    { dy: -6, scale: 1.05, dx: 0.28 },
+    { dy: 8, scale: 0.95, dx: -0.08 },
+    { dy: 20, scale: 0.85, dx: 0.22 },
   ],
+  /** 같은 감정 꽃을 몇 송이씩 덤불로 모아 심을지 (최소~최대, 덤불 하나 = 한 칸) */
+  flowerClump: { min: 2, max: 4 },
   /** 송이마다 가로 위치를 살짝 흐트러뜨리는 폭(칸 대비) — 줄 맞춰 선 느낌이 덜 나게 */
   flowerJitter: 0.18,
   /** 나무 줄 (뒤 → 앞) — 꽃과 같은 방식, 두 줄 */
@@ -117,7 +122,7 @@ export const gardenScene = {
   flowerStep: 54,
   treeStep: 120,
   /** 단계별 식물 크기 (정사각 영역 한 변) */
-  plantSize: { seed: 36, sprout: 56, bud: 66, bloom: 78, sapling: 110, tree: 170 },
+  plantSize: { seed: 30, sprout: 40, bud: 50, bud2: 57, bloom: 64, sapling: 110, tree: 170 }, // 꽃 단계는 약 80%로 줄임 (나무는 그대로)
   /** 소품 크기 (레트로 CG 렌더 이미지 비율 그대로: assets/images/props) */
   bench: { width: 100, height: 48 },
   /** (안 씀) 손으로 그린 정면 벤치 BenchFront용 나무 색 — 지금은 렌더 이미지 사용 */

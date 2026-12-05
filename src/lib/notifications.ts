@@ -16,8 +16,8 @@ export type GardenNotice = {
 
 /** 단계별 문구 (나무는 봉오리 대신 묘목, 꽃 대신 나무) */
 export const NOTICE_TEXT: Record<PlantKind, Record<GardenNotice['stage'], string>> = {
-  flower: { sprout: '새싹이 돋았어요', bud: '봉오리가 맺혔어요', bloom: '꽃이 피었어요' },
-  tree: { sprout: '새싹이 돋았어요', bud: '묘목으로 자랐어요', bloom: '나무가 되었어요' },
+  flower: { sprout: '새싹이 돋았어요', bud: '봉오리가 맺혔어요', bud2: '봉오리가 부풀었어요', bloom: '꽃이 피었어요' },
+  tree: { sprout: '새싹이 돋았어요', bud: '묘목으로 자랐어요', bud2: '묘목으로 자랐어요', bloom: '나무가 되었어요' },
 };
 
 /** 이 시간 안의 알림은 '새 알림'으로 점을 찍어요 */
@@ -30,8 +30,10 @@ export function buildNotices(entries: Entry[], now: number): GardenNotice[] {
   const out: GardenNotice[] = [];
   for (const e of entries) {
     const t = GROWTH_THRESHOLDS[e.kind];
-    for (const stage of ['sprout', 'bud', 'bloom'] as const) {
+    for (const stage of ['sprout', 'bud', 'bud2', 'bloom'] as const) {
       const at = e.createdAt + t[stage];
+      // 나무는 bud2가 bloom과 같은 시각이라 건너뜀
+      if (e.kind === 'tree' && stage === 'bud2') continue;
       if (at <= now && now - at <= KEEP) {
         out.push({ id: `${e.id}:${stage}`, entryId: e.id, emotion: e.emotion, kind: e.kind, stage, at, memo: e.memo });
       }

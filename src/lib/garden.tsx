@@ -7,6 +7,7 @@ import { useAuth } from './auth';
 import { now as appNow } from './clock';
 import { canEditMemo, PlantKind } from './growth';
 import { makeSeedEntries, SEED_PREFIX } from './seed';
+import { assignSpots, Spot } from './spots';
 
 /** 묻은 감정 하나 */
 export type Entry = {
@@ -16,6 +17,8 @@ export type Entry = {
   memo: string;
   createdAt: number; // ms
   updatedAt: number;
+  /** 정원 자리 — 처음 심을 때 정해지고 바뀌지 않음 (예전 기록은 불러올 때 채움) */
+  spot?: Spot;
 };
 
 type GardenState = {
@@ -49,7 +52,14 @@ export function GardenProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem(storageKey)
-      .then((raw) => alive && setEntries(raw ? (JSON.parse(raw) as Entry[]) : []))
+      .then((raw) => {
+        if (!alive) return;
+        const loaded = raw ? (JSON.parse(raw) as Entry[]) : [];
+        // 자리 없는 예전 기록에 자리를 붙이고, 붙였으면 바로 저장해서 다음부터 고정
+        const fixed = assignSpots(loaded);
+        setEntries(fixed);
+        if (fixed !== loaded) AsyncStorage.setItem(storageKey, JSON.stringify(fixed)).catch(() => {});
+      })
       .catch(() => alive && setEntries([]))
       .finally(() => alive && setLoadedKey(storageKey));
     return () => {
@@ -79,8 +89,9 @@ export function GardenProvider({ children }: { children: ReactNode }) {
           createdAt: now,
           updatedAt: now,
         };
-        persist([entry, ...entries]);
-        return entry;
+        const next = assignSpots([entry, ...entries]);
+        persist(next);
+        return next[0];
       },
       updateMemo: (id, memo) => {
         const target = entries.find((e) => e.id === id);
@@ -91,7 +102,7 @@ export function GardenProvider({ children }: { children: ReactNode }) {
       remove: (id) => persist(entries.filter((e) => e.id !== id)),
       addSeed: () => {
         const real = entries.filter((e) => !e.id.startsWith(SEED_PREFIX));
-        persist([...real, ...makeSeedEntries(appNow())].sort((a, b) => b.createdAt - a.createdAt));
+        persist(assignSpots([...real, ...makeSeedEntries(appNow())].sort((a, b) => b.createdAt - a.createdAt)));
       },
       clearSeed: () => persist(entries.filter((e) => !e.id.startsWith(SEED_PREFIX))),
     }),

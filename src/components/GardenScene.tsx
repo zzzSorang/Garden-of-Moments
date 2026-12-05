@@ -4,6 +4,7 @@ import { LayoutChangeEvent, ScrollView, ScrollViewInstance, StyleSheet, View } f
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Entry } from '@/lib/garden';
+import { assignSpots, hash } from '@/lib/spots';
 import { useDragScroll } from '@/lib/useDragScroll';
 import { growthStage, visualStage } from '@/lib/growth';
 import { brand, border, emotion, gardenScene as g, radius, space } from '@/theme/theme';
@@ -78,20 +79,17 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
           ))}
           <View style={[styles.soil, { top: horizon }]} />
 
-          {/* 나무 (꽃·소품보다 뒤) */}
+          {/* 원근 (뒤 → 앞): 나무 → 꽃 → 울타리 → 벤치·우편함 → 핑옹이 */}
           {layout.trees.map((p) => renderPlant(p))}
 
-          {/* 울타리 */}
+          {layout.flowers.map((p) => renderPlant(p))}
+
           {layout.fences.map((f, i) => (
             <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={horizon} />
           ))}
 
-          {/* 소품 */}
           <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={horizon} size={g.bench} />
           <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={horizon} size={g.mailbox} />
-
-          {/* 꽃 */}
-          {layout.flowers.map((p) => renderPlant(p))}
 
           {/* 핑옹이 — 첫 화면의 땅 위를 걸어다님 */}
           {showPingongi ? (
@@ -129,33 +127,41 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
   }
 }
 
+/** 기점에서 양옆으로 번갈아 퍼지는 칸 위치: 기점 → 왼쪽 1 → 오른쪽 1 → 왼쪽 2 → … */
+function spreadFrom(origin: number, step: number) {
+  let k = 0;
+  return () => {
+    const n = k === 0 ? 0 : k % 2 === 1 ? -Math.ceil(k / 2) : k / 2;
+    k += 1;
+    return origin + n * step;
+  };
+}
+
 type Placed = { e: Entry; x: number; size: number; stage: ReturnType<typeof visualStage>; dy?: number };
 
 type Row = { dy: number; scale: number; dx: number };
 
-/** 여러 줄로 겹쳐 심기. 뒷줄부터 그려지도록 정렬해서 돌려줌 */
-function plantRows(list: Entry[], nextSlot: () => number, step: number, rows: readonly Row[], jitterX: number, jitterH: number, now: number): Placed[] {
-  let colX = 0;
+/**
+ * 저장된 자리(spot)대로 심기: col번째 칸의 row번째 줄. 칸 위치는 nextSlot 순서로 정해짐.
+ * 뒷줄부터 그려지도록 정렬해서 돌려줌.
+ */
+function placeBySpot(list: Entry[], nextSlot: () => number, step: number, rows: readonly Row[], jitterX: number, jitterH: number, now: number): Placed[] {
+  const maxCol = Math.max(-1, ...list.map((e) => e.spot?.col ?? -1));
+  const colX = Array.from({ length: maxCol + 1 }, () => nextSlot());
   return list
-    .map((e, i) => {
-      if (i % rows.length === 0) colX = nextSlot();
-      const row = rows[i % rows.length];
+    .filter((e) => e.spot)
+    .map((e) => {
+      const { col, row: ri } = e.spot!;
+      const row = rows[Math.min(ri, rows.length - 1)];
       const stage = visualStage(e.kind, growthStage(e.kind, e.createdAt, now));
-      const r = hash(e.id);
-      const x = colX + (row.dx + (r - 0.5) * 2 * jitterX) * step;
-      // 키 들쭉날쭉: 가로 흐트러짐과 다른 값이 나오도록 id 뒤집어서
+      const x = colX[col] + (row.dx + (hash(e.id) - 0.5) * 2 * jitterX) * step;
+      // 키 들쭉날쭉: 가로 흐트러짐과 다른 값이 나오도록 id 뒤에 글자를 붙여서
       const h = 1 + (hash(e.id + '~') - 0.5) * 2 * jitterH;
       return { e, x, size: g.plantSize[stage] * row.scale * h, stage, dy: row.dy };
     })
     .sort((a, b) => (a.dy ?? 0) - (b.dy ?? 0));
 }
 
-/** id로 만드는 0~1 고정값 (렌더할 때마다 위치가 바뀌지 않게) */
-function hash(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return ((h >>> 0) % 1000) / 1000;
-}
 
 /**
  * 자리 계산 (모두 '첫 화면' 기준 x).
@@ -168,26 +174,29 @@ function computeLayout(vw: number, entries: Entry[], now: number) {
     bench: vw * 0.625,
     mailbox: mailboxRight - g.mailbox.width / 2,
   };
-  const blockedFrom = props.bench - g.bench.width / 2 - space[2];
-  const blockedTo = props.mailbox + g.mailbox.width / 2 + space[2];
+  const propsRight = props.mailbox + g.mailbox.width / 2 + space[2];
 
-  const flowerSlots = slots(vw * 0.3, g.flowerStep, (x) => x < blockedFrom || x > blockedTo);
-  const treeSlots = slots(vw * 0.72, g.treeStep, () => true);
+  // 꽃: 벤치 왼쪽 끝을 기점으로 양옆으로 번갈아 퍼짐
+  const flowerSlots = spreadFrom(props.bench - g.bench.width / 2 - g.flowerStep / 2, g.flowerStep);
+  // 나무: 벤치 오른쪽 끝을 기점으로 양옆으로 번갈아 퍼짐
+  const treeSlots = spreadFrom(props.bench + g.bench.width / 2 + g.treeStep / 2, g.treeStep);
 
   // 오래된 기록부터 가운데 자리 차지 (새 기록이 바깥으로)
-  const ordered = [...entries].sort((a, b) => a.createdAt - b.createdAt);
+  // 자리는 기록에 저장돼 있음 (혹시 없는 기록이 있으면 여기서 임시로 채움)
+  const spotted = assignSpots(entries);
   // 꽃·나무는 한 칸에 여러 줄(뒤 → 앞)로 겹쳐 심음 — 칸 하나의 줄을 다 채운 뒤 다음 칸으로
-  const flowers = plantRows(ordered.filter((e) => e.kind === 'flower'), flowerSlots, g.flowerStep, g.flowerRows, g.flowerJitter, 0, now);
-  const trees = plantRows(ordered.filter((e) => e.kind === 'tree'), treeSlots, g.treeStep, g.treeRows, g.flowerJitter, g.treeHeightJitter, now);
+  const flowers = placeBySpot(spotted.filter((e) => e.kind === 'flower'), flowerSlots, g.flowerStep, g.flowerRows, g.flowerJitter, 0, now);
+  const trees = placeBySpot(spotted.filter((e) => e.kind === 'tree'), treeSlots, g.treeStep, g.treeRows, g.flowerJitter, g.treeHeightJitter, now);
 
-  // 정원 고리: 가장 바깥에 놓인 꽃이 속한 고리까지 열림 (최소 1고리)
-  const anchor = vw * 0.3;
+  // 정원 고리: 벤치가 정원 가운데 (왼쪽으로 꽃, 오른쪽으로 나무).
+  // 가장 바깥에 놓인 꽃·나무가 속한 고리까지 열림 (최소 1고리)
+  const anchor = props.bench;
   const ringOf = (x: number) => {
     const d = Math.round(Math.abs(x - anchor) / g.flowerStep);
     const i = g.ringReach.findIndex((reach) => d <= reach);
     return i === -1 ? g.ringReach.length : i + 1;
   };
-  const openRings = Math.max(1, ...flowers.map((p) => ringOf(p.x)));
+  const openRings = Math.max(1, ...[...flowers, ...trees].map((p) => ringOf(p.x)));
   const rings = g.ringReach.slice(0, openRings).map((reach, i) => {
     const half = (reach + 0.5) * g.flowerStep;
     return { ring: i + 1, from: anchor - half, to: anchor + half };
@@ -195,7 +204,7 @@ function computeLayout(vw: number, entries: Entry[], now: number) {
 
   const edges = [...flowers, ...trees].flatMap((p) => [p.x - p.size / 2, p.x + p.size / 2]).concat(rings.flatMap((r) => [r.from, r.to]));
   const minX = Math.min(0, ...edges) - space[6];
-  const maxX = Math.max(vw, blockedTo, ...edges) + space[6];
+  const maxX = Math.max(vw, propsRight, ...edges) + space[6];
   const worldW = maxX - minX;
   const shift = -minX;
 
@@ -217,19 +226,6 @@ function computeLayout(vw: number, entries: Entry[], now: number) {
   return { props, flowers, trees, fences, clouds, rings, worldW, shift };
 }
 
-/** 기준점에서 바깥으로 번갈아 퍼지는 자리 */
-function slots(anchor: number, step: number, allowed: (x: number) => boolean) {
-  let k = 0;
-  return () => {
-    for (;;) {
-      // 0, -1, +1, -2, +2 …
-      const n = k === 0 ? 0 : k % 2 === 1 ? -Math.ceil(k / 2) : k / 2;
-      k += 1;
-      const x = anchor + n * step;
-      if (allowed(x)) return x;
-    }
-  };
-}
 
 function Sky({ width, height }: { width: number; height: number }) {
   return (

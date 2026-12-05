@@ -8,16 +8,19 @@ export const DAY = 24 * HOUR;
 export const MEMO_MAX = 500;
 
 /** 기록 시각부터 각 단계에 도달하는 데 걸리는 시간 (ms) — 기획 결정값 */
-export const GROWTH_THRESHOLDS: Record<PlantKind, { sprout: number; bud: number; bloom: number }> = {
-  flower: { sprout: 24 * HOUR, bud: 96 * HOUR, bloom: 168 * HOUR },
-  tree: { sprout: 7 * DAY, bud: 32 * DAY, bloom: 60 * DAY },
+// 꽃 (2026-12 5단계): 씨앗 = 심은 당일(0일), 새싹 = 1~3일, 봉오리1 = 4~5일, 봉오리2 = 6일, 꽃 = 7일부터
+// (봉오리1·2·꽃 날짜는 임시 — 꽃 피는 날을 예전처럼 7일째로 맞춤)
+// 나무는 아직 4단계: bud2 = bloom 으로 두어서 봉오리2 단계를 건너뜀
+export const GROWTH_THRESHOLDS: Record<PlantKind, { sprout: number; bud: number; bud2: number; bloom: number }> = {
+  flower: { sprout: 1 * DAY, bud: 4 * DAY, bud2: 6 * DAY, bloom: 7 * DAY },
+  tree: { sprout: 7 * DAY, bud: 32 * DAY, bud2: 60 * DAY, bloom: 60 * DAY },
 };
 
 export const KIND_LABEL: Record<PlantKind, string> = { flower: '꽃', tree: '나무' };
 
 export const STAGE_LABEL: Record<PlantKind, Record<GrowthStage, string>> = {
-  flower: { seed: '씨앗', sprout: '새싹', bud: '봉오리', bloom: '꽃' },
-  tree: { seed: '씨앗', sprout: '새싹', bud: '묘목', bloom: '나무' },
+  flower: { seed: '씨앗', sprout: '새싹', bud: '봉오리1', bud2: '봉오리2', bloom: '꽃' },
+  tree: { seed: '씨앗', sprout: '새싹', bud: '묘목', bud2: '묘목', bloom: '나무' },
 };
 
 /** 메모를 고칠 수 있는 시간 — 기록 후 24시간 */
@@ -27,6 +30,7 @@ export function growthStage(kind: PlantKind, createdAt: number, now: number): Gr
   const t = GROWTH_THRESHOLDS[kind];
   const elapsed = now - createdAt;
   if (elapsed >= t.bloom) return 'bloom';
+  if (elapsed >= t.bud2) return 'bud2';
   if (elapsed >= t.bud) return 'bud';
   if (elapsed >= t.sprout) return 'sprout';
   return 'seed';
@@ -36,7 +40,7 @@ export function growthStage(kind: PlantKind, createdAt: number, now: number): Gr
 export function timeToNextStage(kind: PlantKind, createdAt: number, now: number): number | null {
   const t = GROWTH_THRESHOLDS[kind];
   const elapsed = now - createdAt;
-  for (const v of [t.sprout, t.bud, t.bloom]) if (elapsed < v) return v - elapsed;
+  for (const v of [t.sprout, t.bud, t.bud2, t.bloom]) if (elapsed < v) return v - elapsed;
   return null;
 }
 
@@ -72,9 +76,9 @@ export function formatDate(ts: number): string {
 
 
 /** 그림·점 색에 쓰는 단계 (나무의 bud/bloom 은 묘목/나무 그림) */
-export type VisualStage = 'seed' | 'sprout' | 'bud' | 'bloom' | 'sapling' | 'tree';
+export type VisualStage = 'seed' | 'sprout' | 'bud' | 'bud2' | 'bloom' | 'sapling' | 'tree';
 export function visualStage(kind: PlantKind, stage: GrowthStage): VisualStage {
-  if (kind === 'tree' && stage === 'bud') return 'sapling';
+  if (kind === 'tree' && (stage === 'bud' || stage === 'bud2')) return 'sapling';
   if (kind === 'tree' && stage === 'bloom') return 'tree';
   return stage;
 }
@@ -83,7 +87,8 @@ export function visualStage(kind: PlantKind, stage: GrowthStage): VisualStage {
 export const STAGE_MESSAGE: Record<VisualStage, string> = {
   seed: '씨앗이 땅 속에서 잠들어 있어요',
   sprout: '조용히 고개를 들기 시작했어요',
-  bud: '곧 피어날 준비를 하고 있어요',
+  bud: '작은 봉오리가 맺혔어요',
+  bud2: '곧 피어날 준비를 하고 있어요',
   bloom: '아, 내가 이걸 이겨냈구나 🌸',
   sapling: '든든하게 뿌리를 내리고 있어요',
   tree: '긴 시간을 견뎌낸 나무가 되었어요 🌳',

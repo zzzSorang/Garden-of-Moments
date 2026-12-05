@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Chip, EMOTION_ORDER, Emoji, EmotionBadge, PlantIllustration, Screen, ScreenHeader, SegmentedTabs } from '@/components';
-import { Entry, useGarden } from '@/lib/garden';
+import { MemoryFrame } from '@/components/MemoryFrame';
+import { useGarden } from '@/lib/garden';
 import { formatDate, growthStage, STAGE_LABEL, visualStage } from '@/lib/growth';
 import { useNow } from '@/lib/useNow';
-import { elevation, emotion, EmotionKey, makeEmotion, neutral, radius, size, space, stageDot } from '@/theme/theme';
+import { emotion, EmotionKey, makeEmotion, neutral, opacity, space } from '@/theme/theme';
 
 type Sort = 'date' | 'emotion';
 
@@ -16,6 +17,7 @@ export default function MemoriesScreen() {
   const now = useNow();
   const [sort, setSort] = useState<Sort>('date');
   const [filter, setFilter] = useState<EmotionKey | null>(null);
+  const [frameW, setFrameW] = useState(0);
 
   const list = useMemo(() => {
     const filtered = filter ? entries.filter((e) => e.emotion === filter) : entries;
@@ -37,34 +39,26 @@ export default function MemoriesScreen() {
     );
   }
 
-  const renderItem = ({ item }: { item: Entry }) => {
-    const stage = visualStage(item.kind, growthStage(item.kind, item.createdAt, now));
+  // 나무 틀 한 칸: 식물 + 왼쪽 위 감정 칩 + 아래 날짜. 누르면 상세로
+  const renderCell = (i: number, cell: number) => {
+    const item = list[i];
+    const growth = growthStage(item.kind, item.createdAt, now);
+    const stage = visualStage(item.kind, growth);
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={`${emotion[item.emotion].label} ${STAGE_LABEL[item.kind][growth]}, ${formatDate(item.createdAt)}${item.memo ? `, ${item.memo}` : ', 메모 없음'}`}
         onPress={() => router.push({ pathname: '/memory/[id]', params: { id: item.id } })}
-        style={({ pressed }) => [styles.card, elevation.card, pressed && styles.pressed]}>
-        <PlantIllustration emotion={item.emotion} kind={item.kind} stage={stage} size={size.plantThumb} />
-        <View style={styles.cardBody}>
-          <EmotionBadge emotionKey={item.emotion} size="xs" />
-          {item.memo ? (
-            <AppText variant="bodySmall" tone="secondary" numberOfLines={2}>
-              {item.memo}
-            </AppText>
-          ) : (
-            // 메모가 없을 때는 내용이 아니라 상태 표시라서, 글씨를 한 단계 작고 흐리게
-            <AppText variant="caption" color={neutral.textDisabled}>
-              메모 없음
-            </AppText>
-          )}
-          <AppText variant="caption" tone="tertiary">
-            {formatDate(item.createdAt)}
-          </AppText>
+        style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
+        {/* 위: 식물 / 아래: 감정 칩 · 날짜 */}
+        <View style={styles.cellPlant}>
+          <PlantIllustration emotion={item.emotion} kind={item.kind} stage={stage} size={Math.round(cell * 0.58)} still />
         </View>
-        <View style={styles.stage}>
-          <View style={[styles.stageDot, { backgroundColor: stageDot[stage] }]} />
-          <AppText variant="caption" tone="tertiary">
-            {STAGE_LABEL[item.kind][growthStage(item.kind, item.createdAt, now)]}
+        <View style={styles.cellFooter}>
+          <EmotionBadge emotionKey={item.emotion} size="xs" />
+          {/* 날짜는 바탕 없이 나무 위에 밝은 글씨로 */}
+          <AppText variant="micro" color={neutral.surface} style={styles.cellDate}>
+            {formatDate(item.createdAt).slice(0, 10)}
           </AppText>
         </View>
       </Pressable>
@@ -99,22 +93,18 @@ export default function MemoriesScreen() {
           ))}
         </ScrollView>
       </View>
-      <FlatList
-        data={list}
-        keyExtractor={(e) => e.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          filter ? (
-            <View style={styles.emptyFilter}>
-              <Emoji size="xxl">{makeEmotion[filter].emoji}</Emoji>
-              <AppText variant="bodySmall" tone="tertiary">
-                {emotion[filter].label} 감정의 기억이 없어요
-              </AppText>
-            </View>
-          ) : undefined
-        }
-      />
+      <ScrollView contentContainerStyle={styles.list} onLayout={(e) => setFrameW(e.nativeEvent.layout.width - space[6] * 2)}>
+        {list.length > 0 && frameW > 0 ? (
+          <MemoryFrame count={list.length} width={frameW} renderCell={renderCell} />
+        ) : filter ? (
+          <View style={styles.emptyFilter}>
+            <Emoji size="xxl">{makeEmotion[filter].emoji}</Emoji>
+            <AppText variant="bodySmall" tone="tertiary">
+              {emotion[filter].label} 감정의 기억이 없어요
+            </AppText>
+          </View>
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
@@ -124,11 +114,11 @@ const styles = StyleSheet.create({
   emptyTitle: { marginTop: space[4] },
   segment: { paddingHorizontal: space[6], marginBottom: space[3] },
   filters: { gap: space[2], paddingHorizontal: space[6], paddingBottom: space[1], marginBottom: space[4] },
-  list: { gap: space[3], paddingHorizontal: space[6], paddingBottom: space[6] },
-  card: { flexDirection: 'row', alignItems: 'center', gap: space[4], padding: space[4], borderRadius: radius.card, backgroundColor: neutral.surface },
-  pressed: { transform: [{ scale: 0.98 }] },
-  cardBody: { flex: 1, minWidth: 0, gap: space[1] },
-  stage: { alignItems: 'center', gap: space[1] },
-  stageDot: { width: space[2], height: space[2], borderRadius: radius.full },
+  list: { paddingHorizontal: space[6], paddingBottom: space[6] },
+  cell: { flex: 1, padding: space[1.5], gap: space[1] },
+  cellPlant: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  cellFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[1] },
+  pressed: { opacity: 0.75 },
+  cellDate: { opacity: opacity.subtle },
   emptyFilter: { alignItems: 'center', paddingVertical: space[16], gap: space[3] },
 });
