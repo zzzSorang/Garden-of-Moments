@@ -77,12 +77,23 @@ export const elevation = {
  * 하늘이 위 75%, 지평선에 꽃이 서고, 아래 땅에 핑옹이.
  */
 export const gardenScene = {
+  /** (예전 코드 그림용 색 — 지금은 이미지 배경을 씀: assets/images/backdrop, 컴포넌트 GardenBackdrop) */
   skyTop: '#CFE6F5',
   skyBottom: '#EEF6F2',
   cloud: '#FFFFFF',
-  ground: '#DCEFD9',
+  ground: '#6E9A3A',
   groundLine: '#8DBF94',
   soilStrip: 'rgba(200,168,130,0.4)',
+  /** 구름이 화면 너비만큼 흘러 한 바퀴 도는 데 걸리는 시간(초) — [큰 구름 층, 작은 구름 층]. 클수록 느림 */
+  cloudLoopSeconds: [240, 140],
+  /** 땅 이미지 한 장(거울 반복 한 쌍)의 가로 길이 = 화면 너비의 몇 배 */
+  groundTileScale: 1.4,
+  /** 노을·밤에 땅 위 물건(꽃·소품·핑옹이)을 물들이는 필터 — day는 그대로 */
+  timeFilter: {
+    day: 'none',
+    dusk: 'sepia(0.22) saturate(1.1) brightness(0.93)',
+    night: 'brightness(0.55) saturate(0.75)',
+  },
   /** 사진 모드 버튼 위 어두운 막 */
   photoScrim: 'rgba(0,0,0,0.3)',
   /** 화면 높이 중 하늘 비율 (나머지가 땅) */
@@ -97,8 +108,8 @@ export const gardenScene = {
   /** 정원 고리(가운데 1 → 바깥 4) — 꽃 기준점에서 몇 칸(flowerStep)까지가 그 고리인지 */
   ringReach: [2, 5, 9, 14],
   /** 고리별 땅 색 (안쪽일수록 오래 가꾼 진한 땅). 아직 안 열린 땅은 ground 색 */
-  ringGround: ['#BFE0BA', '#C8E5C3', '#D0E9CB', '#D6ECD2'],
-  ringEdge: 'rgba(82,160,106,0.35)',
+  ringGround: ['rgba(255,255,210,0.07)', 'rgba(255,255,210,0.05)', 'rgba(255,255,210,0.035)', 'rgba(255,255,210,0.02)'],
+  ringEdge: 'rgba(255,255,230,0.10)',
   /** 꽃 줄 (뒤 → 앞): 한 칸에 몇 송이까지, 줄마다 세로 위치(px, +면 아래·앞)와 크기 배율, 가로로 비켜 서는 정도(칸 대비) */
   flowerRows: [
     // 계단식 화단: 뒤가 크고 높게, 앞이 작고 낮게 → 뒷줄 꽃이 앞줄 너머로 보여서 풍성해 보임

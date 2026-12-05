@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { LayoutChangeEvent, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Entry } from '@/lib/garden';
 import { assignSpots, hash } from '@/lib/spots';
+import { timeOfDayAt } from '@/lib/timeOfDay';
 import { useDragScroll } from '@/lib/useDragScroll';
 import { growthStage, visualStage } from '@/lib/growth';
 import { brand, border, emotion, gardenScene as g, radius, space } from '@/theme/theme';
 
 import { AppText } from './AppText';
+import { GroundTiles, Sky } from './GardenBackdrop';
 import { PlantIllustration } from './illustrations';
 import { WalkingPingongi } from './WalkingPingongi';
 
@@ -45,6 +46,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
   const feetY = (baseH || box.h) * g.pingongiFeet;
   const horizon = feetY - g.pingongiWaist;
 
+  const tod = timeOfDayAt(now);
   const layout = useMemo(() => (vw > 0 ? computeLayout(vw, entries, now) : null), [vw, entries, now]);
 
   // 앱을 켜면 '첫 화면'이 보이도록 스크롤 위치 맞추기
@@ -57,7 +59,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
 
   return (
     <View style={styles.scene} onLayout={onLayout}>
-      {vw > 0 ? <Sky width={vw} height={box.h} /> : null}
+      {vw > 0 ? <Sky tod={tod} width={vw} horizon={horizon} /> : null}
       {layout ? (
         <ScrollView
           ref={scroll}
@@ -66,20 +68,15 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
           contentOffset={{ x: shift, y: 0 }}
           style={StyleSheet.absoluteFill}
           contentContainerStyle={[styles.world, { width: layout.worldW, height: box.h }]}>
-          {/* 구름 — 정원과 함께 넘어감 */}
-          {layout.clouds.map((c, i) => (
-            <View key={`c${i}`} style={[styles.cloud, { left: c.x + shift, top: c.y * horizon, width: c.w, height: c.h }]} />
-          ))}
-
-          {/* 땅 */}
-          <View style={[styles.ground, { top: horizon }]} />
+          {/* 땅 — 이미지를 좌우로 이어 붙임 */}
+          <GroundTiles tod={tod} top={horizon} height={box.h - horizon} worldWidth={layout.worldW} tileWidth={vw * g.groundTileScale} />
           {/* 정원 고리 — 바깥 고리부터 깔고 안쪽 고리를 위에 겹쳐 가운데서 퍼지는 모양 */}
           {[...layout.rings].reverse().map((r) => (
             <View key={`r${r.ring}`} pointerEvents="none" style={[styles.ring, { top: horizon, left: r.from + shift, width: r.to - r.from, backgroundColor: g.ringGround[r.ring - 1] }]} />
           ))}
-          <View style={[styles.soil, { top: horizon }]} />
 
-          {/* 원근 (뒤 → 앞): 나무 → 꽃 → 울타리 → 벤치·우편함 → 핑옹이 */}
+          {/* 원근 (뒤 → 앞): 나무 → 꽃 → 울타리 → 벤치·우편함 → 핑옹이. 노을·밤엔 필터로 같이 물들임 */}
+          <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { filter: g.timeFilter[tod] }]}>
           {layout.trees.map((p) => renderPlant(p))}
 
           {layout.flowers.map((p) => renderPlant(p))}
@@ -97,6 +94,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
               <WalkingPingongi width={vw} height={box.h} fromX={14} toX={62} groundY={(feetY / box.h) * 100} />
             </View>
           ) : null}
+          </View>
 
           {entries.length === 0 ? (
             <View pointerEvents="none" style={[styles.empty, { left: shift, width: vw, top: horizon * 0.42 }]}>
@@ -214,32 +212,9 @@ function computeLayout(vw: number, entries: Entry[], now: number) {
     { from: maxX - 90, to: maxX },
   ].filter((f) => f.to > f.from);
 
-  // 구름 — 정원 폭에 맞춰 반복 (y는 하늘 높이 대비 비율)
-  const CLOUD = [
-    { dx: 0.1, y: 0.25, w: 160, h: 34 },
-    { dx: 0.55, y: 0.38, w: 120, h: 28 },
-    { dx: 0.2, y: 0.5, w: 140, h: 32 },
-  ];
-  const clouds: { x: number; y: number; w: number; h: number }[] = [];
-  for (let start = minX; start < maxX; start += vw) for (const c of CLOUD) if (start + c.dx * vw + c.w <= maxX) clouds.push({ x: start + c.dx * vw, y: c.y, w: c.w, h: c.h });
-
-  return { props, flowers, trees, fences, clouds, rings, worldW, shift };
+  return { props, flowers, trees, fences, rings, worldW, shift };
 }
 
-
-function Sky({ width, height }: { width: number; height: number }) {
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={g.skyTop} />
-          <Stop offset={String(g.skyRatio)} stopColor={g.skyBottom} />
-        </LinearGradient>
-      </Defs>
-      <Rect width={width} height={height} fill="url(#sky)" />
-    </Svg>
-  );
-}
 
 const PROPS = {
   bench: require('../../assets/images/props/bench.webp'),
@@ -275,10 +250,7 @@ function Prop({ source, label, x, bottom, size }: { source: number; label: strin
 const styles = StyleSheet.create({
   scene: { flex: 1, overflow: 'hidden', backgroundColor: g.ground },
   world: { overflow: 'hidden' },
-  cloud: { position: 'absolute', backgroundColor: g.cloud, borderRadius: radius.full, opacity: 0.9 },
-  ground: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: g.ground, borderTopWidth: g.groundLineWidth, borderTopColor: g.groundLine },
   ring: { position: 'absolute', bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderLeftWidth: border.regular, borderRightWidth: border.regular, borderColor: g.ringEdge },
-  soil: { position: 'absolute', left: 0, right: 0, height: g.soilStripHeight, backgroundColor: g.soilStrip },
   plant: { position: 'absolute' },
   homeScreen: { position: 'absolute', top: 0 },
   empty: { position: 'absolute', gap: space[1], paddingHorizontal: space[8] },
