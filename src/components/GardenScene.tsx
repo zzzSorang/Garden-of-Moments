@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import { LayoutChangeEvent, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -24,7 +25,7 @@ type Props = {
  * 정원 (2026-11-28 보스 손그림 구도)
  * - 옆에서 본 정원. 위 75%는 하늘, 지평선에 꽃이 한 줄로 서고, 아래 땅에 핑옹이가 걸어다님.
  * - 좌우로 넘겨 볼 수 있음. 처음엔 '첫 화면'만 보이고, 기록이 쌓이면 가운데서 바깥으로 넓어짐.
- * - 나무는 꽃 뒤에 섬. 벤치·우편함은 에셋 나오기 전까지 점선 자리표시.
+ * - 나무는 꽃 뒤에 섬. 벤치·우편함·울타리는 레트로 CG 렌더 이미지(assets/images/props, 원본: 프로젝트 파일 garden-props/).
  *
  * 좌표는 '첫 화면'(앱을 켜면 보이는 한 화면, 0~화면 너비) 기준으로 계산한 뒤,
  * 왼쪽으로 넘친 만큼 전체를 밀어서 그립니다.
@@ -85,9 +86,9 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
             <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={horizon} />
           ))}
 
-          {/* 소품 자리표시 */}
-          <Placeholder label="벤치" x={layout.props.bench + shift} bottom={horizon} size={g.bench} />
-          <Placeholder label="우편함" x={layout.props.mailbox + shift} bottom={horizon} size={g.mailbox} />
+          {/* 소품 */}
+          <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={horizon} size={g.bench} />
+          <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={horizon} size={g.mailbox} />
 
           {/* 꽃 */}
           {layout.flowers.map((p) => renderPlant(p))}
@@ -244,27 +245,34 @@ function Sky({ width, height }: { width: number; height: number }) {
   );
 }
 
+const PROPS = {
+  bench: require('../../assets/images/props/bench.webp'),
+  mailbox: require('../../assets/images/props/mailbox.webp'),
+  fence: require('../../assets/images/props/fence.webp'),
+} as const;
+
+/** 울타리: 말뚝 5개짜리 이미지를 옆으로 이어 붙이고, 넘치는 부분은 잘라냄 */
 function Fence({ left, width, bottom }: { left: number; width: number; bottom: number }) {
-  const posts = Math.max(1, Math.floor(width / (g.fencePost * 2)));
+  const tileW = g.fenceHeight * g.fenceTileRatio;
+  const tiles = Math.max(1, Math.ceil(width / tileW));
   return (
-    <View pointerEvents="none" style={[styles.fence, { left, width, top: bottom - g.fenceHeight }]}>
-      <View style={styles.fenceRail} />
-      <View style={styles.fencePosts}>
-        {Array.from({ length: posts }, (_, i) => (
-          <View key={i} style={styles.fencePost} />
-        ))}
-      </View>
+    <View pointerEvents="none" style={[styles.fence, { left, width, top: bottom - g.fenceHeight + space[1] }]}>
+      {Array.from({ length: tiles }, (_, i) => (
+        <Image key={i} source={PROPS.fence} style={{ width: tileW, height: g.fenceHeight }} contentFit="fill" />
+      ))}
     </View>
   );
 }
 
-function Placeholder({ label, x, bottom, size }: { label: string; x: number; bottom: number; size: { width: number; height: number } }) {
+/** 벤치·우편함 — 바닥이 지평선에 살짝 묻히게 세움 */
+function Prop({ source, label, x, bottom, size }: { source: number; label: string; x: number; bottom: number; size: { width: number; height: number } }) {
   return (
-    <View pointerEvents="none" style={[styles.placeholder, { left: x - size.width / 2, top: bottom - size.height + space[1], width: size.width, height: size.height }]}>
-      <AppText variant="micro" color={g.placeholderLine} align="center">
-        {label}
-      </AppText>
-    </View>
+    <Image
+      source={source}
+      accessibilityLabel={label}
+      contentFit="contain"
+      style={[styles.prop, { left: x - size.width / 2, top: bottom - size.height + space[1], width: size.width, height: size.height }]}
+    />
   );
 }
 
@@ -278,18 +286,6 @@ const styles = StyleSheet.create({
   plant: { position: 'absolute' },
   homeScreen: { position: 'absolute', top: 0 },
   empty: { position: 'absolute', gap: space[1], paddingHorizontal: space[8] },
-  fence: { position: 'absolute', height: g.fenceHeight },
-  fenceRail: { position: 'absolute', left: 0, right: 0, top: space[1], height: g.fencePost / 2, backgroundColor: g.fence },
-  fencePosts: { flex: 1, flexDirection: 'row', gap: g.fencePost },
-  fencePost: { width: g.fencePost, backgroundColor: g.fence, borderBottomWidth: border.thin, borderBottomColor: g.fenceEdge },
-  placeholder: {
-    position: 'absolute',
-    borderWidth: border.thick,
-    borderStyle: 'dashed',
-    borderColor: g.placeholderLine,
-    backgroundColor: g.placeholderFill,
-    borderRadius: radius.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  fence: { position: 'absolute', height: g.fenceHeight, flexDirection: 'row', overflow: 'hidden' },
+  prop: { position: 'absolute' },
 });

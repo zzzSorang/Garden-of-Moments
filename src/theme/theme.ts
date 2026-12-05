@@ -82,11 +82,6 @@ export const gardenScene = {
   ground: '#DCEFD9',
   groundLine: '#8DBF94',
   soilStrip: 'rgba(200,168,130,0.4)',
-  fence: '#FFFFFF',
-  fenceEdge: '#B8CEC0',
-  /** 에셋 나오기 전 소품 자리표시 (벤치·우편함) */
-  placeholderLine: '#7A5C38',
-  placeholderFill: 'rgba(255,255,255,0.8)',
   /** 사진 모드 버튼 위 어두운 막 */
   photoScrim: 'rgba(0,0,0,0.3)',
   /** 화면 높이 중 하늘 비율 (나머지가 땅) */
@@ -123,11 +118,14 @@ export const gardenScene = {
   treeStep: 120,
   /** 단계별 식물 크기 (정사각 영역 한 변) */
   plantSize: { seed: 36, sprout: 56, bud: 66, bloom: 78, sapling: 110, tree: 170 },
-  /** 소품 크기 */
-  bench: { width: 84, height: 42 },
-  mailbox: { width: 40, height: 66 },
-  fenceHeight: 34,
-  fencePost: 8,
+  /** 소품 크기 (레트로 CG 렌더 이미지 비율 그대로: assets/images/props) */
+  bench: { width: 100, height: 48 },
+  /** (안 씀) 손으로 그린 정면 벤치 BenchFront용 나무 색 — 지금은 렌더 이미지 사용 */
+  benchWood: { highlight: '#D9A273', light: '#B9784A', mid: '#94572F', dark: '#6B3B1F', shadow: 'rgba(60,40,20,0.18)' },
+  mailbox: { width: 36, height: 76 },
+  /** 울타리 한 칸(말뚝 5개) 이미지 높이, 가로/세로 비율 — 이어 붙여서 길이를 맞춤 */
+  fenceHeight: 38,
+  fenceTileRatio: 181 / 180,
   /** 위 아이콘 버튼, 사진 셔터 */
   iconButton: 40,
   shutter: 68,

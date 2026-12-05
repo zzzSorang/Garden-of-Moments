@@ -47,9 +47,16 @@ export default function MemoriesScreen() {
         <PlantIllustration emotion={item.emotion} kind={item.kind} stage={stage} size={size.plantThumb} />
         <View style={styles.cardBody}>
           <EmotionBadge emotionKey={item.emotion} size="xs" />
-          <AppText variant="bodySmall" tone={item.memo ? 'secondary' : 'tertiary'} numberOfLines={2}>
-            {item.memo || '메모 없음'}
-          </AppText>
+          {item.memo ? (
+            <AppText variant="bodySmall" tone="secondary" numberOfLines={2}>
+              {item.memo}
+            </AppText>
+          ) : (
+            // 메모가 없을 때는 내용이 아니라 상태 표시라서, 글씨를 한 단계 작고 흐리게
+            <AppText variant="caption" color={neutral.textDisabled}>
+              메모 없음
+            </AppText>
+          )}
           <AppText variant="caption" tone="tertiary">
             {formatDate(item.createdAt)}
           </AppText>
