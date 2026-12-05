@@ -7,7 +7,7 @@ import { assignSpots, hash } from '@/lib/spots';
 import { timeOfDayAt } from '@/lib/timeOfDay';
 import { useDragScroll } from '@/lib/useDragScroll';
 import { growthStage, visualStage } from '@/lib/growth';
-import { brand, border, emotion, gardenScene as g, radius, space } from '@/theme/theme';
+import { brand, emotion, gardenScene as g, space } from '@/theme/theme';
 
 import { AppText } from './AppText';
 import { GroundTiles, Sky } from './GardenBackdrop';
@@ -70,10 +70,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
           contentContainerStyle={[styles.world, { width: layout.worldW, height: box.h }]}>
           {/* 땅 — 이미지를 좌우로 이어 붙임 */}
           <GroundTiles tod={tod} top={horizon} height={box.h - horizon} worldWidth={layout.worldW} tileWidth={vw * g.groundTileScale} />
-          {/* 정원 고리 — 바깥 고리부터 깔고 안쪽 고리를 위에 겹쳐 가운데서 퍼지는 모양 */}
-          {[...layout.rings].reverse().map((r) => (
-            <View key={`r${r.ring}`} pointerEvents="none" style={[styles.ring, { top: horizon, left: r.from + shift, width: r.to - r.from, backgroundColor: g.ringGround[r.ring - 1] }]} />
-          ))}
+          {/* 정원 단계(고리)는 월드 너비 계산에만 쓰고, 땅 위에 경계선은 그리지 않음 — 땅은 어디까지든 끊김 없이 이어짐 */}
 
           {/* 원근 (뒤 → 앞): 나무 → 꽃 → 울타리 → 벤치·우편함 → 핑옹이. 노을·밤엔 필터로 같이 물들임 */}
           <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { filter: g.timeFilter[tod] }]}>
@@ -250,7 +247,6 @@ function Prop({ source, label, x, bottom, size }: { source: number; label: strin
 const styles = StyleSheet.create({
   scene: { flex: 1, overflow: 'hidden', backgroundColor: g.ground },
   world: { overflow: 'hidden' },
-  ring: { position: 'absolute', bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderLeftWidth: border.regular, borderRightWidth: border.regular, borderColor: g.ringEdge },
   plant: { position: 'absolute' },
   homeScreen: { position: 'absolute', top: 0 },
   empty: { position: 'absolute', gap: space[1], paddingHorizontal: space[8] },
