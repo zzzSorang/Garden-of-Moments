@@ -42,9 +42,9 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
     if (interactive) setBaseH(height);
   };
   const vw = box.w;
-  // 핑옹이 발끝은 고정, 지평선(땅선)은 핑옹이 허리 높이에
+  // 핑옹이 발끝은 고정, 지평선(땅선)은 화면 높이의 skyRatio 지점 — 땅이 넉넉해야 앞쪽 꽃줄·핑옹이·+버튼이 안 겹침
   const feetY = (baseH || box.h) * g.pingongiFeet;
-  const horizon = feetY - g.pingongiWaist;
+  const horizon = (baseH || box.h) * g.skyRatio;
 
   const tod = timeOfDayAt(now);
   const layout = useMemo(() => (vw > 0 ? computeLayout(vw, entries, now) : null), [vw, entries, now]);
