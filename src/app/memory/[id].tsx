@@ -5,7 +5,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, BackLink, Button, Card, EmotionBadge, HeroGradient, MemoInput, PlantIllustration, Screen } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { useGarden } from '@/lib/garden';
-import { canEditMemo, DAY, formatDate, formatDuration, growthStage, MEMO_EDIT_WINDOW, STAGE_LABEL, STAGE_MESSAGE, TOTAL_DAYS, visualStage } from '@/lib/growth';
+import { canEditMemo, DAY, formatDate, formatDuration, growthStage, MEMO_EDIT_WINDOW, STAGE_LABEL, TOTAL_DAYS, visualStage } from '@/lib/growth';
+import { stageMessage } from '@/lib/stageMessages';
 import { useNow } from '@/lib/useNow';
 import { border, brand, makeEmotion, neutral, opacity, radius, size, space, stageDot } from '@/theme/theme';
 
@@ -61,7 +62,7 @@ export default function MemoryDetailScreen() {
 
         <View style={styles.content}>
           <AppText variant="body" color={brand.primaryInk} align="center">
-            {STAGE_MESSAGE[stage]}
+            {stageMessage(entry.kind, entry.emotion, growth)}
           </AppText>
 
           <Card style={styles.info}>
