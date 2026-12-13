@@ -104,6 +104,10 @@ export const gardenScene = {
   pingongiFeet: 0.9225,
   /** 발끝에서 허리까지 높이(px) — 지평선이 핑옹이 허리에 오도록 이만큼 위에 그림 */
   pingongiWaist: 42,
+  /** 앞마당(꽃·울타리·벤치·우편함)이 서는 선을 지평선보다 이만큼(px) 아래로 — 앞으로 나와 보이게. 나무(뒤뜰)는 지평선 그대로 */
+  frontOffset: 66,
+  /** 벤치·우편함만 앞마당 선보다 이만큼(px) 더 아래로 */
+  propOffset: 16,
   /** 지평선 줄 두께, 흙띠 높이 */
   groundLineWidth: 3,
   soilStripHeight: 14,
@@ -111,16 +115,16 @@ export const gardenScene = {
   ringReach: [2, 5, 9, 14],
   /** 고리별 땅 색 (안쪽일수록 오래 가꾼 진한 땅). 아직 안 열린 땅은 ground 색 */
   ringGround: ['rgba(255,255,210,0.07)', 'rgba(255,255,210,0.05)', 'rgba(255,255,210,0.035)', 'rgba(255,255,210,0.02)'],
-  ringEdge: 'rgba(255,255,230,0.10)',
   /** 꽃 줄 (뒤 → 앞): 한 칸에 몇 송이까지, 줄마다 세로 위치(px, +면 아래·앞)와 크기 배율, 가로로 비켜 서는 정도(칸 대비) */
   flowerRows: [
     // 계단식 화단: 뒤가 크고 높게, 앞이 작고 낮게 → 뒷줄 꽃이 앞줄 너머로 보여서 풍성해 보임
-    { dy: -20, scale: 1.15, dx: -0.3 },
-    { dy: -6, scale: 1.05, dx: 0.28 },
-    { dy: 8, scale: 0.95, dx: -0.08 },
-    { dy: 20, scale: 0.85, dx: 0.22 },
+    // shade = 밝기 (1 = 원래 밝기) — 뒷줄은 앞줄 꽃 그늘에 가려 어둡게, 앞으로 올수록 밝게
+    { dy: -20, scale: 1.15, dx: -0.3, shade: 0.7 },
+    { dy: -6, scale: 1.05, dx: 0.28, shade: 0.8 },
+    { dy: 8, scale: 0.95, dx: -0.08, shade: 0.9 },
+    { dy: 20, scale: 0.85, dx: 0.22, shade: 1 },
   ],
-  /** 같은 감정 꽃을 몇 송이씩 덤불로 모아 심을지 (최소~최대, 덤불 하나 = 한 칸) */
+  /** 한 칸에 꽃을 몇 송이 심을지 (최소~최대) — 칸마다 달라서 빽빽한 곳·성긴 곳이 생김 */
   flowerClump: { min: 2, max: 4 },
   /** 송이마다 가로 위치를 살짝 흐트러뜨리는 폭(칸 대비) — 줄 맞춰 선 느낌이 덜 나게 */
   flowerJitter: 0.18,
@@ -137,7 +141,7 @@ export const gardenScene = {
   /** 단계별 식물 크기 (정사각 영역 한 변) */
   plantSize: { seed: 30, sprout: 40, bud: 50, bud2: 57, bloom: 64, sapling: 110, tree: 170 }, // 꽃 단계는 약 80%로 줄임 (나무는 그대로)
   /** 소품 크기 (레트로 CG 렌더 이미지 비율 그대로: assets/images/props) */
-  bench: { width: 100, height: 48 },
+  bench: { width: 130, height: 62 }, // 1.3배 (원래 100×48)
   /** (안 씀) 손으로 그린 정면 벤치 BenchFront용 나무 색 — 지금은 렌더 이미지 사용 */
   benchWood: { highlight: '#D9A273', light: '#B9784A', mid: '#94572F', dark: '#6B3B1F', shadow: 'rgba(60,40,20,0.18)' },
   mailbox: { width: 36, height: 76 },

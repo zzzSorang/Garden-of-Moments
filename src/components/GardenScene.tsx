@@ -12,7 +12,7 @@ import { brand, emotion, gardenScene as g, space } from '@/theme/theme';
 import { AppText } from './AppText';
 import { GroundTiles, Sky } from './GardenBackdrop';
 import { PlantIllustration } from './illustrations';
-import { WalkingPingongi } from './WalkingPingongi';
+import { AutonomousPingongi } from './AutonomousPingongi';
 
 type Props = {
   entries: Entry[];
@@ -45,6 +45,13 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
   // 핑옹이 발끝은 고정, 지평선(땅선)은 화면 높이의 skyRatio 지점 — 땅이 넉넉해야 앞쪽 꽃줄·핑옹이·+버튼이 안 겹침
   const feetY = (baseH || box.h) * g.pingongiFeet;
   const horizon = (baseH || box.h) * g.skyRatio;
+  // 꽃·울타리·소품이 서는 선 (지평선보다 앞쪽). 나무는 지평선에 서서 뒤로 물러나 보임
+  const frontLine = horizon + g.frontOffset;
+
+  // 핑옹이가 앉을 벤치 자리: 벤치 그림(contain)에서 앉는 면 높이를 찾아 화면 px로 바꿈. 벤치 크기·위치를 바꿔도 따라옴
+  const benchTop = frontLine + g.propOffset - g.bench.height + space[1];
+  const benchImgH = Math.min(g.bench.height, (g.bench.width * BENCH_IMG.h) / BENCH_IMG.w);
+  const benchSeatY = benchTop + (g.bench.height - benchImgH) / 2 + benchImgH * (BENCH_IMG.seat / BENCH_IMG.h);
 
   const tod = timeOfDayAt(now);
   const layout = useMemo(() => (vw > 0 ? computeLayout(vw, entries, now) : null), [vw, entries, now]);
@@ -52,6 +59,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
   // 앱을 켜면 '첫 화면'이 보이도록 스크롤 위치 맞추기
   const scroll = useRef<ScrollViewInstance>(null);
   const shift = layout?.shift ?? 0;
+  const benchSeat = layout ? { x: layout.props.bench, seatY: benchSeatY } : undefined;
   useDragScroll(scroll, !!layout);
   useEffect(() => {
     if (layout) scroll.current?.scrollTo({ x: shift, animated: false });
@@ -79,19 +87,22 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
           {layout.flowers.map((p) => renderPlant(p))}
 
           {layout.fences.map((f, i) => (
-            <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={horizon} />
+            <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={frontLine} />
           ))}
 
-          <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={horizon} size={g.bench} />
-          <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={horizon} size={g.mailbox} />
+          <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={frontLine + g.propOffset} size={g.bench} />
+          <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={frontLine + g.propOffset} size={g.mailbox} />
 
-          {/* 핑옹이 — 첫 화면의 땅 위를 걸어다님 */}
+          </View>
+
+          {/* 핑옹이 — 첫 화면의 땅 위를 걸어다님.
+              필터 묶음 밖에 따로 두고 핑옹이에게만 같은 필터를 줌: 웹에서 큰 묶음에 필터가 걸려 있으면
+              핑옹이 프레임이 바뀔 때마다 꽃 전체를 다시 칠해서 끊겨 보임 */}
           {showPingongi ? (
-            <View pointerEvents="none" style={[styles.homeScreen, { left: shift, width: vw, height: box.h }]}>
-              <WalkingPingongi width={vw} height={box.h} fromX={14} toX={62} groundY={(feetY / box.h) * 100} />
+            <View pointerEvents="none" style={[styles.homeScreen, { left: shift, width: vw, height: box.h, filter: g.timeFilter[tod] }]}>
+              <AutonomousPingongi width={vw} height={box.h} fromX={14} toX={62} groundY={(feetY / box.h) * 100} bench={benchSeat} />
             </View>
           ) : null}
-          </View>
 
           {entries.length === 0 ? (
             <View pointerEvents="none" style={[styles.empty, { left: shift, width: vw, top: horizon * 0.42 }]}>
@@ -108,14 +119,14 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
     </View>
   );
 
-  function renderPlant({ e, x, size, stage, dy = 0 }: Placed) {
+  function renderPlant({ e, x, size, stage, dy = 0, shade = 1 }: Placed) {
     return (
       // 정원의 식물은 보기만 — 겹치면 누르기 어려워서 상세로 넘어가지 않음 (상세는 목록에서)
       <View
         key={e.id}
         pointerEvents="none"
         accessibilityLabel={`${emotion[e.emotion].label} 감정`}
-        style={[styles.plant, { left: x + shift - size / 2, top: horizon - size + space[1] + dy }]}>
+        style={[styles.plant, { left: x + shift - size / 2, top: (e.kind === 'flower' ? frontLine : horizon) - size + space[1] + dy }, shade < 1 && { filter: [{ brightness: shade }] }]}>
         <PlantIllustration emotion={e.emotion} kind={e.kind} stage={stage} size={size} />
       </View>
     );
@@ -132,9 +143,9 @@ function spreadFrom(origin: number, step: number) {
   };
 }
 
-type Placed = { e: Entry; x: number; size: number; stage: ReturnType<typeof visualStage>; dy?: number };
+type Placed = { e: Entry; x: number; size: number; stage: ReturnType<typeof visualStage>; dy?: number; shade?: number };
 
-type Row = { dy: number; scale: number; dx: number };
+type Row = { dy: number; scale: number; dx: number; shade?: number };
 
 /**
  * 저장된 자리(spot)대로 심기: col번째 칸의 row번째 줄. 칸 위치는 nextSlot 순서로 정해짐.
@@ -152,7 +163,7 @@ function placeBySpot(list: Entry[], nextSlot: () => number, step: number, rows: 
       const x = colX[col] + (row.dx + (hash(e.id) - 0.5) * 2 * jitterX) * step;
       // 키 들쭉날쭉: 가로 흐트러짐과 다른 값이 나오도록 id 뒤에 글자를 붙여서
       const h = 1 + (hash(e.id + '~') - 0.5) * 2 * jitterH;
-      return { e, x, size: g.plantSize[stage] * row.scale * h, stage, dy: row.dy };
+      return { e, x, size: g.plantSize[stage] * row.scale * h, stage, dy: row.dy, shade: row.shade };
     })
     .sort((a, b) => (a.dy ?? 0) - (b.dy ?? 0));
 }
@@ -203,15 +214,20 @@ function computeLayout(vw: number, entries: Entry[], now: number) {
   const worldW = maxX - minX;
   const shift = -minX;
 
+  const midFenceTo = vw + space[16];
   const fences = [
-    { from: vw * 0.8, to: vw + space[16] },
+    { from: vw * 0.8, to: midFenceTo },
     { from: minX, to: minX + 70 },
-    { from: maxX - 90, to: maxX },
+    // 맨 오른쪽 울타리는 두 칸 길이(90px × 2)로 이어서 — 정원 가운데와 겹치면 가운데 울타리 끝에서 멈춤
+    { from: Math.max(maxX - 180, midFenceTo), to: maxX },
   ].filter((f) => f.to > f.from);
 
   return { props, flowers, trees, fences, rings, worldW, shift };
 }
 
+
+/** 벤치 그림(bench.webp) 원본 크기와, 앉는 면(엉덩이가 닿는 곳) 높이 — 그림을 바꾸면 여기만 고치면 됨 */
+const BENCH_IMG = { w: 420, h: 203, seat: 118 } as const;
 
 const PROPS = {
   bench: require('../../assets/images/props/bench.webp'),
