@@ -45,11 +45,14 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
   // 핑옹이 발끝은 고정, 지평선(땅선)은 화면 높이의 skyRatio 지점 — 땅이 넉넉해야 앞쪽 꽃줄·핑옹이·+버튼이 안 겹침
   const feetY = (baseH || box.h) * g.pingongiFeet;
   const horizon = (baseH || box.h) * g.skyRatio;
-  // 꽃·울타리·소품이 서는 선 (지평선보다 앞쪽). 나무는 지평선에 서서 뒤로 물러나 보임
+  // 꽃이 서는 선 (지평선보다 앞쪽). 나무는 지평선 조금 아래에 서서 뒤로 물러나 보임
   const frontLine = horizon + g.frontOffset;
+  const treeLine = horizon + g.treeOffset;
+  // 3D 소품(울타리·벤치·우편함)이 서는 선 — 꽃 앞줄보다 앞(아래)
+  const propLine = frontLine + g.propLineOffset;
 
   // 핑옹이가 앉을 벤치 자리: 벤치 그림(contain)에서 앉는 면 높이를 찾아 화면 px로 바꿈. 벤치 크기·위치를 바꿔도 따라옴
-  const benchTop = frontLine + g.propOffset - g.bench.height + space[1];
+  const benchTop = propLine + g.propOffset - g.bench.height + space[1];
   const benchImgH = Math.min(g.bench.height, (g.bench.width * BENCH_IMG.h) / BENCH_IMG.w);
   const benchSeatY = benchTop + (g.bench.height - benchImgH) / 2 + benchImgH * (BENCH_IMG.seat / BENCH_IMG.h);
 
@@ -87,11 +90,11 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
           {layout.flowers.map((p) => renderPlant(p))}
 
           {layout.fences.map((f, i) => (
-            <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={frontLine} />
+            <Fence key={`f${i}`} left={f.from + shift} width={f.to - f.from} bottom={propLine} />
           ))}
 
-          <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={frontLine + g.propOffset} size={g.bench} />
-          <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={frontLine + g.propOffset} size={g.mailbox} />
+          <Prop source={PROPS.bench} label="벤치" x={layout.props.bench + shift} bottom={propLine + g.propOffset} size={g.bench} />
+          <Prop source={PROPS.mailbox} label="우편함" x={layout.props.mailbox + shift} bottom={propLine + g.propOffset} size={g.mailbox} />
 
           </View>
 
@@ -126,7 +129,7 @@ export function GardenScene({ entries, now, showPingongi = true, interactive = t
         key={e.id}
         pointerEvents="none"
         accessibilityLabel={`${emotion[e.emotion].label} 감정`}
-        style={[styles.plant, { left: x + shift - size / 2, top: (e.kind === 'flower' ? frontLine : horizon) - size + space[1] + dy }, shade < 1 && { filter: [{ brightness: shade }] }]}>
+        style={[styles.plant, { left: x + shift - size / 2, top: (e.kind === 'flower' ? frontLine : treeLine) - size + space[1] + dy }, shade < 1 && { filter: [{ brightness: shade }] }]}>
         <PlantIllustration emotion={e.emotion} kind={e.kind} stage={stage} size={size} />
       </View>
     );
