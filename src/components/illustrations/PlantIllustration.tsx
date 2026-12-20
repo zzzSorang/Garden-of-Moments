@@ -236,12 +236,27 @@ const WATERCOLOR: Partial<Record<EmotionKey, FlowerName>> = {
   hurt: 'marigold',
   shame: 'lily', // 창피 = 은방울꽃 (모란 그림은 SwayingFlower에 남겨 둠)
 };
+/** 수채화 나무가 있는 감정 — 분노·불안·창피 = 매화나무, 슬픔·우울·상처 = 올리브나무 */
+const WATERCOLOR_TREE: Partial<Record<EmotionKey, FlowerName>> = {
+  anger: 'plum',
+  anxiety: 'plum',
+  shame: 'plum',
+  sadness: 'olive',
+  depression: 'olive',
+  hurt: 'olive',
+};
+// 나무 4단계: 씨앗 = 흙더미, 새싹·묘목·나무 = 수채화 1·2·3단계
+const WATERCOLOR_TREE_STAGE: Partial<Record<VisualStage, FlowerStage>> = { sprout: 1, sapling: 2, tree: 3 };
 // 꽃 5단계: 씨앗 = 흙더미, 새싹 = 수채화 새싹, 봉오리1·봉오리2·꽃 = 수채화 1·2·3단계
 const WATERCOLOR_STAGE: Partial<Record<VisualStage, FlowerStage>> = { bud: 1, bud2: 2, bloom: 3 };
 /** 새싹 단계에 보여 줄 수채화 새싹 번호 — 헬레보루스 7, 은방울꽃 5, 금잔화 4, 나머지 3 */
 const SEEDLING_NO: Partial<Record<FlowerName, SeedlingNo>> = { hellebore: 7, lily: 5, marigold: 4 };
 
 export function PlantIllustration({ emotion, stage, size = 60, kind, still }: Props) {
+  const tree = kind === 'tree' ? WATERCOLOR_TREE[emotion] : undefined;
+  const treeStage = WATERCOLOR_TREE_STAGE[stage];
+  if (tree && treeStage) return <SwayingFlower flower={tree} stage={treeStage} size={size} still={still} />;
+  if (tree && stage === 'seed') return <SoilMound flower={tree} size={size} />;
   const flower = kind === 'flower' ? WATERCOLOR[emotion] : undefined;
   const flowerStage = WATERCOLOR_STAGE[stage];
   if (flower && flowerStage) return <SwayingFlower flower={flower} stage={flowerStage} size={size} still={still} />;
