@@ -24,7 +24,15 @@ const SEAT_RISE = 89;
 const LOOPING: ReadonlySet<ClipId> = new Set<ClipId>(['walk', 'idle', 'doze_loop']);
 /** 시트 순서 — 지금 보이는 시트를 번호 하나(activeIdx)로 가리킴 */
 const CLIP_IDS = Object.keys(CLIPS) as ClipId[];
-const TURN_IDX = CLIP_IDS.indexOf('turn');
+/**
+ * 늘 올려 두는 시트 — 몇 초마다 번갈아 쓰는 기본 동작(걷기·쉬기·돌아서기).
+ * 이걸 매번 뗐다 붙이면 붙일 때마다 큰 그림을 다시 풀고(디코딩) 화면에 올리느라
+ * 걷는 도중에 화면이 잠깐 멈춰서 '렉 걸린 것처럼' 보였음.
+ * 가끔 나오는 동작(물주기·나비·벤치·인사·통통)만 필요할 때 올렸다 내림.
+ */
+const ALWAYS: ReadonlySet<ClipId> = new Set<ClipId>(['walk', 'idle', 'look', 'wag', 'turn']);
+/** 다음 시트가 아직 안 풀렸으면 지금 자세로 기다리는 최대 시간(ms) — 넘으면 그냥 넘어감 */
+const MAX_WAIT_READY_MS = 1500;
 /** 걷기 한 바퀴(두 걸음) 길이 — 걷는 시간을 이 배수로 맞춰서 항상 같은 자세(첫 프레임)에서 멈춤 */
 const STRIDE_MS = CLIPS.walk.ms;
 /** 졸기 한 바퀴(ms). 깨어나는 동작은 반복 시작 1.8초 지점에서 이어지게 구워져 있어서 마지막에 1.8초를 더함 */
@@ -65,7 +73,8 @@ const walkSeg = (toFrac: number, extra: Partial<Seg> = {}): Seg => seg('walk', 0
  * - 무엇을 할지는 pingongBrain(자바스크립트)이 정해서 토막 몇 개를 UI 스레드에 미리 쌓아 둬요.
  *   토막을 넘기는 일·위치·프레임은 전부 UI 스레드의 화면 갱신마다 한 시계로 계산해서,
  *   자바스크립트가 바빠도 멈칫하거나(타이머 지연) 위치가 툭 튀지(두 시계 어긋남) 않아요.
- * - 메모리를 아끼려고 지금 동작과 바로 다음 두 토막의 시트만 올려 둬요.
+ * - 기본 동작(걷기·쉬기·돌아서기) 시트는 늘 올려 두고, 가끔 나오는 동작 시트만 바로 다음 두 토막 것까지 올려 둬요.
+ * - 다음 시트 그림이 아직 안 풀렸으면 지금 자세로 잠깐 기다렸다 넘어가요 (빈 프레임 방지).
  * 터치는 통과시켜 뒤 식물을 누를 수 있어요.
  */
 export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }: Props) {
@@ -84,6 +93,8 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
   const activeIdx = useSharedValue(CLIP_IDS.indexOf('idle'));
   const clock = useSharedValue(0);
   const rev = useSharedValue(0);
+  // 화면에 그릴 준비가 끝난(그림이 풀린) 시트 — 비트 하나가 시트 하나 (CLIP_IDS 순서)
+  const ready = useSharedValue(0);
 
   // UI 스레드의 재생 상태
   const segs = useSharedValue<Seg[]>([]); // [0] = 지금 토막
@@ -175,7 +186,13 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
         if (cur.walk) placeAt(segMs.get() > 0 ? Math.min(1, endMs / segMs.get()) : 1);
         let next = list.slice(1);
         // 부른 동작 끼워 넣기: 지금 토막을 끊었거나, 다음 토막이 끊어도 되는 것이거나, 다음이 없을 때
-        if (hasPending && (cutting || next.length === 0 || next[0].soft === 1)) {
+        const merge = hasPending && (cutting || next.length === 0 || next[0].soft === 1);
+        const first = merge ? pending.get()[0] : next[0];
+        if (!first) break; // 다음 토막이 아직 안 왔으면 끝 자세 그대로 기다림
+        // 다음 시트 그림이 아직 안 풀렸으면 끝 자세 그대로 잠깐 기다림 — 빈 칸(핑옹이가 사라지는 프레임) 방지.
+        // 반복 시트는 끝 = 첫 프레임, 걷기는 걸음 한 바퀴 끝이라 기다리는 동안 자세가 튀지 않음
+        if ((ready.get() & (1 << first.clip)) === 0 && now - (segStart.get() + endMs) < MAX_WAIT_READY_MS) break;
+        if (merge) {
           next = pending.get().concat(next);
           pending.set([]);
           if (cutting && cur.walk) {
@@ -184,7 +201,6 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
             scheduleOnRN(notifyCut, (posX.get() - G.x0) / Math.max(1, G.span), walkAhead);
           }
         }
-        if (next.length === 0) break; // 다음 토막이 아직 안 왔으면 끝 자세 그대로 기다림
         segs.set(next);
         list = next;
         const at = segStart.get() + endMs;
@@ -197,7 +213,7 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
       clock.set(t);
       if (list[0].walk) placeAt(ms > 0 ? t / ms : 1);
     },
-    [segs, pending, segStart, segMs, from, to, geo, posX, lift, grow, face, activeIdx, clock, rev, notifyBegin, notifyCut],
+    [segs, pending, segStart, segMs, from, to, geo, posX, lift, grow, face, activeIdx, clock, rev, ready, notifyBegin, notifyCut],
   );
   useFrameCallback(tick);
 
@@ -259,7 +275,7 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
         queuedMs = remainingMs;
         // 부른 동작이 시작됐으면 따로 올려 둘 필요 없음
         if (waitingAction && CLIP_IDS[cur] === waitingAction) waitingAction = null;
-        // 지금 토막 + 바로 다음 두 토막의 시트만 메모리에 올림 (돌아서기 시트는 작아서 늘 올려 둠)
+        // 가끔 나오는 동작은 지금 토막 + 바로 다음 두 토막 시트만 올림 (기본 동작 시트는 ALWAYS로 늘 올라가 있음)
         mount([cur, n1, n2]);
         fill();
       },
@@ -304,14 +320,14 @@ export function AutonomousPingongi({ width, height, fromX, toX, groundY, bench }
   return (
     <Animated.View style={[styles.anchor, { top: y - 0.5 }, moveStyle]} accessibilityLabel="핑옹이">
       {CLIP_IDS.map((id, idx) => (
-        <ClipLayer key={id} id={id} idx={idx} scale={s} mounted={idx === TURN_IDX || live.includes(id)} activeIdx={activeIdx} clock={clock} rev={rev} />
+        <ClipLayer key={id} id={id} idx={idx} scale={s} mounted={ALWAYS.has(id) || live.includes(id)} ready={ready} activeIdx={activeIdx} clock={clock} rev={rev} />
       ))}
     </Animated.View>
   );
 }
 
 /** 시트 한 장 — activeIdx가 자기 번호일 때만 보이고, 공유 시계로 프레임을 넘김 */
-function ClipLayer({ id, idx, scale, mounted, activeIdx, clock, rev }: { id: ClipId; idx: number; scale: number; mounted: boolean; activeIdx: SharedValue<number>; clock: SharedValue<number>; rev: SharedValue<number> }) {
+function ClipLayer({ id, idx, scale, mounted, ready, activeIdx, clock, rev }: { id: ClipId; idx: number; scale: number; mounted: boolean; ready: SharedValue<number>; activeIdx: SharedValue<number>; clock: SharedValue<number>; rev: SharedValue<number> }) {
   const clip = CLIPS[id];
   const loops = LOOPING.has(id);
 
@@ -330,11 +346,29 @@ function ClipLayer({ id, idx, scale, mounted, activeIdx, clock, rev }: { id: Cli
     return { opacity: 1, transform: [{ translateX: -(f % clip.cols) * cw }, { translateY: -Math.floor(f / clip.cols) * ch }] };
   });
 
+  // 그림이 다 풀리면 '준비됨' 표시, 내려가면 지움 — 재생 쪽은 준비된 시트로만 넘어감
+  const bit = 1 << idx;
+  const markReady = useCallback(() => {
+    scheduleOnUI(() => {
+      'worklet';
+      ready.set(ready.get() | bit);
+    });
+  }, [ready, bit]);
+  useEffect(() => {
+    if (!mounted) return;
+    return () => {
+      scheduleOnUI(() => {
+        'worklet';
+        ready.set(ready.get() & ~bit);
+      });
+    };
+  }, [mounted, ready, bit]);
+
   if (!mounted) return null;
   return (
     <Animated.View style={[styles.cell, { left: 0.5 - clip.ax * sc, top: 0.5 - clip.ay * sc, width: cw, height: ch }]}>
       <Animated.View style={[{ width: clip.cols * cw, height: clip.rows * ch }, style]}>
-        <Image source={clip.source} style={styles.fill} contentFit="fill" />
+        <Image source={clip.source} style={styles.fill} contentFit="fill" onLoad={markReady} />
       </Animated.View>
     </Animated.View>
   );

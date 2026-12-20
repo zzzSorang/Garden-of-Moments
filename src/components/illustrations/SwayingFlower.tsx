@@ -48,7 +48,7 @@ function getWind() {
   return windEffect!;
 }
 
-export type FlowerName = 'lavender' | 'cornflower' | 'anemone' | 'marigold' | 'peony' | 'lily' | 'hellebore' | 'rose';
+export type FlowerName = 'lavender' | 'cornflower' | 'anemone' | 'marigold' | 'peony' | 'lily' | 'hellebore' | 'rose' | 'plum' | 'olive';
 export type FlowerStage = 1 | 2 | 3;
 
 type StageDef = { soil: number; plant: number; w: number; h: number; baseY: number; amp: number; /** 엇갈림 정도 (기본 1) — 큰 꽃송이가 꿀렁여 보이면 낮춤 */ wob?: number };
@@ -94,6 +94,18 @@ const FLOWERS: Record<FlowerName, Record<FlowerStage, StageDef>> = {
     1: { soil: require('../../../assets/images/flowers/rose/stage1_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage1_plant.webp'), w: 502, h: 454, baseY: 353, amp: 9, wob: 0.3 },
     2: { soil: require('../../../assets/images/flowers/rose/stage2_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage2_plant.webp'), w: 541, h: 596, baseY: 547, amp: 14, wob: 0.3 },
     3: { soil: require('../../../assets/images/flowers/rose/stage3_soil.webp'), plant: require('../../../assets/images/flowers/rose/stage3_plant.webp'), w: 602, h: 682, baseY: 627, amp: 19, wob: 0.3 },
+  },
+  /** 매화나무 — 나무라 덜 흔들림 */
+  plum: {
+    1: { soil: require('../../../assets/images/flowers/plum/stage1_soil.webp'), plant: require('../../../assets/images/flowers/plum/stage1_plant.webp'), w: 474, h: 541, baseY: 428, amp: 8, wob: 0.3 },
+    2: { soil: require('../../../assets/images/flowers/plum/stage2_soil.webp'), plant: require('../../../assets/images/flowers/plum/stage2_plant.webp'), w: 510, h: 697, baseY: 581, amp: 10, wob: 0.3 },
+    3: { soil: require('../../../assets/images/flowers/plum/stage3_soil.webp'), plant: require('../../../assets/images/flowers/plum/stage3_plant.webp'), w: 770, h: 865, baseY: 733, amp: 13, wob: 0.3 },
+  },
+  /** 올리브나무 — 나무라 덜 흔들림 */
+  olive: {
+    1: { soil: require('../../../assets/images/flowers/olive/stage1_soil.webp'), plant: require('../../../assets/images/flowers/olive/stage1_plant.webp'), w: 489, h: 523, baseY: 393, amp: 7, wob: 0.3 },
+    2: { soil: require('../../../assets/images/flowers/olive/stage2_soil.webp'), plant: require('../../../assets/images/flowers/olive/stage2_plant.webp'), w: 499, h: 709, baseY: 577, amp: 10, wob: 0.3 },
+    3: { soil: require('../../../assets/images/flowers/olive/stage3_soil.webp'), plant: require('../../../assets/images/flowers/olive/stage3_plant.webp'), w: 727, h: 869, baseY: 718, amp: 13, wob: 0.3 },
   },
 };
 

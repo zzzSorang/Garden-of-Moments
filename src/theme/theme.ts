@@ -85,7 +85,7 @@ export const gardenScene = {
   groundLine: '#8DBF94',
   soilStrip: 'rgba(200,168,130,0.4)',
   /** 구름이 화면 너비만큼 흘러 한 바퀴 도는 데 걸리는 시간(초) — [큰 구름 층, 작은 구름 층]. 클수록 느림 */
-  cloudLoopSeconds: [240, 140],
+  cloudLoopSeconds: [150, 100],
   /** 땅 이미지 한 장(거울 반복 한 쌍)의 가로 길이 = 화면 너비의 몇 배 */
   groundTileScale: 1.4,
   /** 노을·밤에 땅 위 물건(꽃·소품·핑옹이)을 물들이는 필터 — day는 그대로 */
